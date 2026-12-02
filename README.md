@@ -198,13 +198,25 @@ The `.crypt` suffix is reserved: it marks a file whose content is stored encrypt
 
 ### Encrypted dotfiles
 
-Files added with `--encrypt` are stored as ASCII-armored [age](https://age-encryption.org) ciphertext under the `.crypt` suffix. A single age identity (private key) is all that is needed; the recipient is derived from it.
+Files added with `--encrypt` are stored as ASCII-armored [age](https://age-encryption.org) ciphertext under the `.crypt` suffix. A single age identity (private key) is all that is needed; the recipient is derived from it. The default is a post-quantum identity (hybrid ML-KEM-768 + X25519, `AGE-SECRET-KEY-PQ-1...`):
 
 ```
-age-keygen -o ~/.config/age/key.txt
+age-keygen -pq -o ~/.config/age/key.txt
 dman config encryption.age.identity ~/.config/age/key.txt
 dman add --encrypt .netrc
 ```
+
+`-pq` needs age 1.3 or later and is the default from age 1.4 on. A classic X25519 identity (`AGE-SECRET-KEY-1...`, from `age-keygen -pq=false` or an older age) keeps working.
+
+To move an existing repository to post-quantum encryption, append a post-quantum identity to the identity file and keep the X25519 line:
+
+```
+age-keygen -pq >> ~/.config/age/key.txt
+```
+
+A passphrase-protected identity file cannot be appended to: decrypt it (`age -d -o key.txt key.txt.age`), append to the plain file, and protect it again.
+
+dman then encrypts to the post-quantum key and still decrypts the files written with the old one. A `.crypt` file is only rewritten when its plaintext changes, so unchanged files stay X25519-encrypted, and the old ciphertext stays in git history either way. Every machine needs the updated identity file before it can read the new files.
 
 Behavior:
 - `dman add --encrypt <file>` writes `<name>.crypt`. If a plain copy exists in the repository it is replaced (and `git rm`'d when git automation is on). The old plaintext stays in git history: treat the secret as exposed and rotate it.
@@ -215,7 +227,7 @@ Behavior:
 - `dman diff` and `dman browse` show decrypted content on screen. Redirecting `dman diff` writes secrets to wherever it goes.
 - Change detection always compares plaintext; age produces different ciphertext on every run.
 
-Key resolution, in order: `DMAN_AGE_IDENTITY`, then `encryption.age.identity`. A passphrase-protected identity (`age -p -o key.txt.age key.txt`) is unlocked with `DMAN_AGE_PASSPHRASE` or an interactive prompt. Only native X25519 identities are supported (no SSH keys, no plugins). The decrypted identity stays in memory for the lifetime of the process.
+Key resolution, in order: `DMAN_AGE_IDENTITY`, then `encryption.age.identity`. A passphrase-protected identity (`age -p -o key.txt.age key.txt`) is unlocked with `DMAN_AGE_PASSPHRASE` or an interactive prompt. Only native age identities are supported, post-quantum and X25519 (no SSH keys, no plugins). When the file holds both kinds, dman encrypts to the first post-quantum one and decrypts with all of them. The decrypted identity stays in memory for the lifetime of the process.
 
 ### Configuration
 

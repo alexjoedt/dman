@@ -2,9 +2,11 @@
 //
 // A repository file with the .crypt suffix holds an ASCII-armored age
 // ciphertext. The recipient is derived from the configured identity, so a
-// single private key is all that has to be set up. The identity file itself
-// may be passphrase-protected (age -p); the passphrase is taken from the
-// environment or asked for on the terminal.
+// single private key is all that has to be set up. A post-quantum (hybrid
+// ML-KEM-768 + X25519) identity is preferred; a file with only X25519
+// identities keeps working, and every identity in it decrypts. The identity
+// file itself may be passphrase-protected (age -p); the passphrase is taken
+// from the environment or asked for on the terminal.
 package crypt
 
 import (
@@ -139,14 +141,26 @@ func (c *Codec) load() error {
 			c.err = fmt.Errorf("parse identity %s: %w", c.path, err)
 			return
 		}
+		// age refuses to mix post-quantum and classic recipients, so there
+		// is exactly one: the first hybrid key, else the first X25519 key.
+		var classic age.Recipient
 		for _, id := range ids {
-			if x, ok := id.(*age.X25519Identity); ok {
-				c.rcpt = x.Recipient()
-				break
+			switch k := id.(type) {
+			case *age.HybridIdentity:
+				if c.rcpt == nil {
+					c.rcpt = k.Recipient()
+				}
+			case *age.X25519Identity:
+				if classic == nil {
+					classic = k.Recipient()
+				}
 			}
 		}
 		if c.rcpt == nil {
-			c.err = fmt.Errorf("no X25519 identity in %s", c.path)
+			c.rcpt = classic
+		}
+		if c.rcpt == nil {
+			c.err = fmt.Errorf("no post-quantum or X25519 identity in %s", c.path)
 			return
 		}
 		c.ids = ids

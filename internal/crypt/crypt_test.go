@@ -127,6 +127,48 @@ func TestCodec_NoMatchingIdentity(t *testing.T) {
 	}
 }
 
+func TestCodec_PostQuantumPreferred(t *testing.T) {
+	dir := t.TempDir()
+	classic, classicPath := writeIdentity(t, dir)
+	pq, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, content string) string {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	pqOnly := newCodec(t, write("pq.txt", pq.String()+"\n"))
+	// Classic key listed first: the hybrid one must still win.
+	both := newCodec(t, write("both.txt", classic.String()+"\n"+pq.String()+"\n"))
+	classicOnly := newCodec(t, classicPath)
+
+	plain := []byte("secret config\n")
+	ct, err := both.Encrypt(plain)
+	if err != nil {
+		t.Fatalf("Encrypt: %v", err)
+	}
+	if got, err := pqOnly.Decrypt(ct); err != nil || !bytes.Equal(got, plain) {
+		t.Fatalf("post-quantum key Decrypt = %q, %v; want %q", got, err, plain)
+	}
+	if _, err := classicOnly.Decrypt(ct); err == nil {
+		t.Fatal("X25519 key decrypted a file that must be post-quantum only")
+	}
+
+	// Files encrypted before the hybrid key was added stay readable.
+	old, err := classicOnly.Encrypt(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := both.Decrypt(old); err != nil || !bytes.Equal(got, plain) {
+		t.Fatalf("mixed identity Decrypt(old) = %q, %v; want %q", got, err, plain)
+	}
+}
+
 // protectIdentity encrypts the identity file at path with a passphrase, the
 // way `age -p` does, and returns the path of the protected copy.
 func protectIdentity(t *testing.T, path, pass string) string {
