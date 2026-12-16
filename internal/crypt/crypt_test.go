@@ -15,7 +15,7 @@ import (
 // writeIdentity generates a fresh X25519 identity and writes it to dir.
 func writeIdentity(t *testing.T, dir string) (*age.X25519Identity, string) {
 	t.Helper()
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateX25519Identity() //nolint:staticcheck // classic keys stay supported
 	if err != nil {
 		t.Fatal(err)
 	}

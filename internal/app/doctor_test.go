@@ -147,7 +147,7 @@ func TestDoctor(t *testing.T) {
 		{
 			name: "wrong key from env",
 			setup: func(t *testing.T, e *cryptEnv) {
-				id, err := age.GenerateX25519Identity()
+				id, err := age.GenerateHybridIdentity()
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -178,7 +178,7 @@ func TestDoctor(t *testing.T) {
 		{
 			name: "wrong key",
 			setup: func(t *testing.T, e *cryptEnv) {
-				id, err := age.GenerateX25519Identity()
+				id, err := age.GenerateHybridIdentity()
 				if err != nil {
 					t.Fatal(err)
 				}
