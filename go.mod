@@ -2,7 +2,7 @@ module github.com/alexjoedt/dman
 
 go 1.26.7
 
-require github.com/urfave/cli/v3 v3.15.2
+require github.com/urfave/cli/v3 v3.16.2
 
 require (
 	charm.land/bubbles/v2 v2.2.2
